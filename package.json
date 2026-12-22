@@ -1,0 +1,47 @@
+{
+  "name": "skysandbox",
+  "version": "0.1.0",
+  "description": "TypeScript microVM orchestrator, agent-desktop v2.7 @ref validator, and transactional snapshot-rollback runtime for @vercel/sandbox Computer-Use Agents.",
+  "type": "module",
+  "license": "MIT",
+  "author": "George Iniotakis",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ginio15/skysandbox.git"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "skysandbox": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "demo": "node --experimental-strip-types src/cli.ts demo",
+    "benchmark": "node --experimental-strip-types src/cli.ts benchmark",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "computer-use",
+    "cua",
+    "vercel",
+    "sandbox",
+    "microvm",
+    "typescript",
+    "ai-agents",
+    "accessibility",
+    "agent-safety",
+    "openai"
+  ],
+  "peerDependencies": {
+    "@vercel/sandbox": ">=0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/sandbox": {
+      "optional": true
+    }
+  }
+}
