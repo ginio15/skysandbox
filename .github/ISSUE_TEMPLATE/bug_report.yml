@@ -1,0 +1,19 @@
+name: Bug Report
+description: Report a RefMap validation, @vercel/sandbox checkpoint/rollback, or bridge issue in SkySandbox.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected disposition, snapshot rollback state, or TypeScript error.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproducible Example
+      description: Share the AgentDesktopSnapshotEnvelope, action payload, and Node.js version.
+    validations:
+      required: true
