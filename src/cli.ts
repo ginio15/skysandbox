@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * SkySandbox CLI — runnable microVM transactional checkpoint/rollback demo and 24-scenario benchmark.
+ * SkySandbox CLI — runnable microVM transactional checkpoint/rollback demo,
+ * 24-scenario benchmark, and zero-dependency stdio JSON-RPC 2.0 MCP server.
  */
 
 import { SkySandboxOrchestrator } from "./checkpoint_orchestrator.ts";
 import { executeOpenAIComputerCall } from "./cua_bridge.ts";
+import { runStdioMcpServer } from "./mcp_server.ts";
 import { InMemorySandboxFactory } from "./mock_sandbox.ts";
 import { GateDisposition } from "./types.ts";
 import type { AgentDesktopSnapshotEnvelope, GateDispositionCode } from "./types.ts";
@@ -195,6 +197,8 @@ async function runBenchmark(): Promise<number> {
 const cmd = process.argv[2] ?? "demo";
 if (cmd === "benchmark") {
   process.exit(await runBenchmark());
+} else if (cmd === "mcp") {
+  await runStdioMcpServer();
 } else {
   await runDemo();
 }

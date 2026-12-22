@@ -1,7 +1,10 @@
-# SkySandbox
+# SkySandbox `v0.2.0`
 
-**Zero-dependency TypeScript microVM orchestrator, `vercel-labs/agent-desktop` v2.7 `@ref` validator, and transactional snapshot-rollback runtime for `@vercel/sandbox` Computer-Use Agents.**
+**Zero-dependency TypeScript microVM orchestrator, `vercel-labs/agent-desktop` v2.7 `@ref` validator, stdio MCP server, and transactional snapshot-rollback runtime for `@vercel/sandbox` Computer-Use Agents.**
 
+> **Live Interactive Playground:** **[Try the `@vercel/sandbox` MicroVM Snapshot & Rollback Playground → `https://ginio15.github.io/skysandbox/`](https://ginio15.github.io/skysandbox/)**
+
+[![Live Playground](https://img.shields.io/badge/Live_Playground-skysandbox-38bdf8.svg)](https://ginio15.github.io/skysandbox/)
 [![Node.js 22+](https://img.shields.io/badge/node-22.6+-green.svg)](https://nodejs.org/)
 [![TypeScript Strict](https://img.shields.io/badge/TypeScript-strict%20%7C%20erasableSyntaxOnly-blue.svg)](tsconfig.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -36,11 +39,32 @@ stateDiagram-v2
 ## Quickstart (Zero Dependencies)
 
 ```bash
+# Run directly with zero install:
+npx github:ginio15/skysandbox demo
+npx github:ginio15/skysandbox mcp
+
+# Or clone locally:
 git clone https://github.com/ginio15/skysandbox.git
 cd skysandbox
 npm test
 npm run demo
 npm run benchmark
+npm run mcp
+```
+
+### MCP Server Setup (`stdio` JSON-RPC 2.0)
+
+`skysandbox v0.2.0` ships a zero-dependency `stdio` MCP server exposing 5 tools (`skysandbox_snapshot_tree`, `skysandbox_execute_ref`, `skysandbox_checkpoint`, `skysandbox_rollback`, `skysandbox_run_benchmark`). Add it to Claude Desktop, Cursor, or Antigravity:
+
+```json
+{
+  "mcpServers": {
+    "skysandbox": {
+      "command": "npx",
+      "args": ["-y", "github:ginio15/skysandbox", "mcp"]
+    }
+  }
+}
 ```
 
 ### Live Demo Output
@@ -102,8 +126,8 @@ Measured on Apple Silicon (Node.js v25 native TypeScript execution, zero externa
 
 ## Companion Ecosystem
 
-- **Python Streaming CUA Control Plane & MCP Server:** [`ginio15/skygate`](https://github.com/ginio15/skygate) (`v0.2.0`) — observation-bound OCC, 128-bit perceptual ROI hashing, CDP & macOS AX bridges, Skydive-style Guidance SVG overlays, and interactive HTML5 trace inspector.
-- **2026 CUA Architecture Atlas:** [`ginio15/cua-architecture-atlas`](https://github.com/ginio15/cua-architecture-atlas) — systems field guide covering OpenAI Skydive, Vercel Labs, NVIDIA `NOCA`, `trycua`, `UI-TARS-2`, `Holo1.5`, and OSWorld 2.0.
+- **Python Streaming CUA Control Plane & MCP Server:** [`ginio15/skygate`](https://github.com/ginio15/skygate) (`v0.6.0`) · [Live Playground](https://ginio15.github.io/skygate/) — observation-bound OCC, 128-bit perceptual ROI hashing, CDP & macOS AX bridges, Skydive-style Guidance SVG overlays, and interactive HTML5 trace inspector.
+- **2026 CUA Architecture Atlas:** [`ginio15/cua-architecture-atlas`](https://github.com/ginio15/cua-architecture-atlas) · [Live Explorer](https://ginio15.github.io/cua-architecture-atlas/) — systems field guide covering OpenAI Skydive, Vercel Labs, NVIDIA `NOCA`, `trycua`, `UI-TARS-2`, `Holo1.5`, and OSWorld 2.0.
 
 ## License
 
