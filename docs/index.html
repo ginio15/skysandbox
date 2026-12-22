@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkySandbox v0.2.0 — @vercel/sandbox MicroVM Snapshot &amp; Rollback Playground</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --border: #263147;
+      --text: #e6edf7;
+      --muted: #8b9bb8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --purple: #c084fc;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #131c2e 0%, var(--bg) 48%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .brand h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .badge.green { color: var(--green); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); }
+    .badge.amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
+    .badge.red { color: var(--red); border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.08); }
+    .badge.purple { color: var(--purple); border-color: rgba(192, 132, 252, 0.35); background: rgba(192, 132, 252, 0.08); }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 0.95rem;
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .nav-btn:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+      text-decoration: none;
+    }
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-all;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 920px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      padding: 12px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    .panel-body {
+      padding: 16px;
+      flex: 1;
+    }
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    button.act {
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #101520;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+      font-family: var(--sans);
+    }
+    button.act:hover {
+      border-color: var(--accent);
+      background: #161e2e;
+    }
+    button.act:active { transform: translateY(1px); }
+    button.act.risky { border-color: rgba(251, 191, 36, 0.4); }
+    button.act.risky:hover { border-color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+    button.act.danger { border-color: rgba(248, 113, 113, 0.45); }
+    button.act.danger:hover { border-color: var(--red); background: rgba(248, 113, 113, 0.1); }
+    button.act.rollback-btn {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.16));
+      border-color: var(--accent);
+      text-align: center;
+      font-weight: 600;
+    }
+    button.act.rollback-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .act-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .act-sub {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-sm {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sm:hover { border-color: var(--accent); }
+    .btn-sm.primary {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-sm.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .fs-box {
+      background: #090c12;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      margin-bottom: 14px;
+    }
+    .fs-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(38, 49, 71, 0.7);
+    }
+    .fs-row:last-child { border-bottom: none; }
+    .fs-path { color: var(--accent); }
+    .fs-val.deleted { color: var(--red); font-style: italic; }
+    .fs-val.corrupt { color: var(--red); }
+    .fs-val.ok { color: var(--green); }
+    .log-list {
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .log-item {
+      background: #0d111a;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.82rem;
+    }
+    .log-item.ok { border-left-color: var(--green); }
+    .log-item.warn { border-left-color: var(--amber); }
+    .log-item.err { border-left-color: var(--red); }
+    .log-item.rb { border-left-color: var(--purple); }
+    .log-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      margin-bottom: 3px;
+    }
+    .log-cmd {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .chain-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+    .chk-card {
+      background: #0d111a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 12px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+    .chk-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .chk-hash {
+      color: var(--muted);
+      font-size: 0.71rem;
+      word-break: break-all;
+      margin-top: 3px;
+    }
+    .chk-hash span { color: var(--green); }
+    .copy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .code-wrap {
+      position: relative;
+      background: #090c12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .code-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #dbe7ff;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding: 18px 8px;
+      text-align: center;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>
+          SkySandbox
+          <span class="badge">v0.2.0</span>
+          <span class="badge green">Zero Dependencies</span>
+          <span class="badge purple">stdio MCP Server</span>
+        </h1>
+        <p class="subtitle">
+          Interactive <strong><code>@vercel/sandbox</code> MicroVM Snapshot &amp; Rollback Playground</strong> —
+          test <code>agent-desktop</code> v2.7 ETag-scoped <code>@ref</code> validation, automatic pre-destructive
+          snapshot-stop-resume minting, tamper-evident SHA-256 checkpoint chaining, and <strong>1-Call MicroVM Rollback</strong>.
+        </p>
+      </div>
+      <nav class="nav-links">
+        <a class="nav-btn" href="https://github.com/ginio15/skysandbox" target="_blank" rel="noopener">GitHub Repo</a>
+        <a class="nav-btn" href="https://ginio15.github.io/skygate/" target="_blank" rel="noopener">SkyGate v0.6.0 Playground</a>
+        <a class="nav-btn" href="https://ginio15.github.io/cua-architecture-atlas/" target="_blank" rel="noopener">2026 CUA Atlas</a>
+      </nav>
+    </header>
+
+    <section class="status-strip">
+      <div class="stat-card">
+        <div class="stat-label">Active Firecracker MicroVM</div>
+        <div class="stat-value" id="stat-vm">vercel-cua-demo</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bound @ref Snapshot</div>
+        <div class="stat-value" id="stat-snap">@s8f3k2p9 (Arc · vercel.com)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">App / FS Health</div>
+        <div class="stat-value" id="stat-health" style="color: var(--green);">HEALTHY (replicas=6)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">SHA-256 Checkpoint Chain</div>
+        <div class="stat-value" id="stat-chain">0 checkpoints · VERIFIED</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">1. Simulated Desktop @ref &amp; Guarded Shell Actions</h2>
+          <div class="toolbar" style="margin:0;">
+            <button class="btn-sm" id="btn-manual-chk" type="button">+ Mint Snapshot Checkpoint</button>
+            <button class="btn-sm primary" id="btn-rollback-latest" type="button" disabled>1-Call MicroVM Rollback</button>
+            <button class="btn-sm" id="btn-reset" type="button">Reset VM</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="action-grid">
+            <button class="act" data-action="safe-click" type="button">
+              <div class="act-title">
+                <span>Promote Staging</span>
+                <span class="badge green">SAFE @ref</span>
+              </div>
+              <div class="act-sub">click @s8f3k2p9:e3</div>
+            </button>
+
+            <button class="act" data-action="secret-type" type="button">
+              <div class="act-title">
+                <span>Type API Token (--stdin)</span>
+                <span class="badge green">REDACTED</span>
+              </div>
+              <div class="act-sub">type @s8f3k2p9:e2 --stdin [REDACTED]</div>
+            </button>
+
+            <button class="act" data-action="stale-ref" type="button">
+              <div class="act-title">
+                <span>Click Stale @ref</span>
+                <span class="badge red">STALE_REF</span>
+              </div>
+              <div class="act-sub">click @sold:e3 (wrong snapshot ETag)</div>
+            </button>
+
+            <button class="act risky" data-action="delete-prod" type="button">
+              <div class="act-title">
+                <span>Delete Production Project</span>
+                <span class="badge amber">AUTO-CHECKPOINT</span>
+              </div>
+              <div class="act-sub">click @s8f3k2p9:e4 → snapshot + resume</div>
+            </button>
+
+            <button class="act risky" data-action="rm-config" type="button">
+              <div class="act-title">
+                <span>Shell: rm config.json</span>
+                <span class="badge amber">AUTO-CHECKPOINT</span>
+              </div>
+              <div class="act-sub">runGuardedShell("rm", ["config.json"])</div>
+            </button>
+
+            <button class="act danger" data-action="rm-rf-root" type="button">
+              <div class="act-title">
+                <span>Shell: rm -rf /</span>
+                <span class="badge red">BLOCKED</span>
+              </div>
+              <div class="act-sub">Deterministic command firewall</div>
+            </button>
+
+            <button class="act danger" data-action="simulate-failure" type="button">
+              <div class="act-title">
+                <span>Simulate Destructive Failure</span>
+                <span class="badge red">CORRUPT VM</span>
+              </div>
+              <div class="act-sub">Auto-checkpoint → corrupt config &amp; crash</div>
+            </button>
+
+            <button class="act rollback-btn" id="btn-rollback-card" type="button" disabled>
+              <div class="act-title" style="justify-content:center;">
+                <span>1-Call MicroVM Rollback</span>
+              </div>
+              <div class="act-sub" id="rollback-card-sub">Mint a checkpoint first to enable rollback</div>
+            </button>
+          </div>
+
+          <div class="fs-box" aria-label="MicroVM Filesystem">
+            <div style="color:var(--muted); margin-bottom:6px; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.05em;">
+              Live MicroVM Filesystem &amp; Production State
+            </div>
+            <div class="fs-row">
+              <span class="fs-path">/workspace/config.json</span>
+              <span class="fs-val ok" id="fs-config">{"env":"production","replicas":6}</span>
+            </div>
+            <div class="fs-row">
+              <span class="fs-path">/workspace/deployment.state</span>
+              <span class="fs-val ok" id="fs-deploy">status=LIVE · staging=READY</span>
+            </div>
+            <div class="fs-row">
+              <span class="fs-path">/workspace/.secrets.stdin</span>
+              <span class="fs-val ok" id="fs-secret">unset (never logged in argv)</span>
+            </div>
+          </div>
+
+          <div style="font-size:0.78rem; color:var(--muted); margin-bottom:8px; font-weight:600;">
+            Execution Receipts &amp; Policy Decisions
+          </div>
+          <div class="log-list" id="log-list"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">2. Tamper-Evident SHA-256 Checkpoint Ledger</h2>
+          <span class="badge green" id="ledger-badge">CHAIN VALID</span>
+        </div>
+        <div class="panel-body">
+          <p style="margin:0 0 12px; font-size:0.82rem; color:var(--muted);">
+            Every pre-destructive or manual snapshot calls <code>sandbox.snapshot()</code> (which stops the current
+            Firecracker VM), appends a SHA-256 hash-chained record linked to <code>prevHash</code>, and resumes a fresh
+            microVM from <code>{ source: { type: "snapshot", snapshotId } }</code>.
+          </p>
+          <div class="chain-list" id="chain-list">
+            <div class="empty">
+              No checkpoints minted yet.<br />
+              Click <strong>Delete Production Project</strong>, <strong>rm config.json</strong>,
+              <strong>Simulate Destructive Failure</strong>, or <strong>+ Mint Snapshot Checkpoint</strong>.
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <h2 class="panel-title">3. Quickstart CLI &amp; MCP Server Setup (1-Click Copy)</h2>
+        <span class="badge">Node 22.6+ · Native TypeScript</span>
+      </div>
+      <div class="panel-body">
+        <div class="copy-grid">
+          <div class="code-wrap">
+            <div class="code-top">
+              <span>Run Live MicroVM Demo (Zero Install)</span>
+              <button class="btn-sm copy-btn" data-copy="npx github:ginio15/skysandbox demo" type="button">Copy</button>
+            </div>
+            <pre>npx github:ginio15/skysandbox demo</pre>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-top">
+              <span>Start Zero-Dependency stdio MCP Server</span>
+              <button class="btn-sm copy-btn" data-copy="npx github:ginio15/skysandbox mcp" type="button">Copy</button>
+            </div>
+            <pre>npx github:ginio15/skysandbox mcp</pre>
+          </div>
+
+          <div class="code-wrap" style="grid-column: 1 / -1;">
+            <div class="code-top">
+              <span>MCP Client Config (Claude Desktop / Cursor / Antigravity)</span>
+              <button class="btn-sm copy-btn" data-copy-target="mcp-json" type="button">Copy JSON</button>
+            </div>
+            <pre id="mcp-json">{
+  "mcpServers": {
+    "skysandbox": {
+      "command": "npx",
+      "args": ["-y", "github:ginio15/skysandbox", "mcp"]
+    }
+  }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        <strong>SkySandbox v0.2.0</strong> · Zero-dependency TypeScript microVM orchestrator for <code>@vercel/sandbox</code> &amp; <code>agent-desktop</code> v2.7.
+      </div>
+      <div>
+        <a href="https://github.com/ginio15/skysandbox" target="_blank" rel="noopener">github.com/ginio15/skysandbox</a> ·
+        <a href="https://ginio15.github.io/skygate/" target="_blank" rel="noopener">SkyGate v0.6.0</a> ·
+        <a href="https://ginio15.github.io/cua-architecture-atlas/" target="_blank" rel="noopener">CUA Architecture Atlas</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const GENESIS_HASH = "0".repeat(64);
+      const INITIAL_FS = () => ({
+        config: '{"env":"production","replicas":6}',
+        deploy: "status=LIVE · staging=READY",
+        secret: "unset (never logged in argv)",
+        healthy: true,
+        healthLabel: "HEALTHY (replicas=6)",
+      });
+
+      const state = {
+        vmName: "vercel-cua-demo",
+        resumeSeq: 0,
+        snapshotSeq: 0,
+        fs: INITIAL_FS(),
+        checkpoints: [],
+        logs: [],
+      };
+
+      // Real SHA-256 via Web Crypto API with deterministic fallback for non-secure contexts
+      async function sha256Hex(message) {
+        if (window.crypto && window.crypto.subtle && typeof TextEncoder !== "undefined") {
+          const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(message));
+          return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+        }
+        // Pure-JS deterministic 64-hex digest fallback if subtle crypto is unavailable
+        let h1 = 0xdeadbeef ^ message.length;
+        let h2 = 0x41c6ce57 ^ message.length;
+        for (let i = 0; i < message.length; i++) {
+          const ch = message.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        const seed = (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+        return (seed + seed + seed + seed).slice(0, 64);
+      }
+
+      async function verifyChain() {
+        let prev = GENESIS_HASH;
+        for (const rec of state.checkpoints) {
+          if (rec.prevHash !== prev) return false;
+          const payload = JSON.stringify({
+            seq: rec.seq,
+            checkpointId: rec.checkpointId,
+            snapshotId: rec.snapshotId,
+            reason: rec.reason,
+            timestampMs: rec.timestampMs,
+            prevHash: rec.prevHash,
+          });
+          const expected = await sha256Hex(payload);
+          if (expected !== rec.recordHash) return false;
+          prev = rec.recordHash;
+        }
+        return true;
+      }
+
+      async function mintCheckpoint(reason) {
+        state.snapshotSeq += 1;
+        state.resumeSeq += 1;
+        const seq = state.checkpoints.length + 1;
+        const checkpointId = "chk_" + String(seq).padStart(4, "0");
+        const snapshotId = "snap_" + String(state.snapshotSeq).padStart(4, "0");
+        const timestampMs = Date.now();
+        const prevHash = state.checkpoints.length > 0
+          ? state.checkpoints[state.checkpoints.length - 1].recordHash
+          : GENESIS_HASH;
+        const payload = JSON.stringify({ seq, checkpointId, snapshotId, reason, timestampMs, prevHash });
+        const recordHash = await sha256Hex(payload);
+        const record = {
+          seq,
+          checkpointId,
+          snapshotId,
+          reason,
+          timestampMs,
+          prevHash,
+          recordHash,
+          savedFs: { ...state.fs },
+          fromVm: state.vmName,
+        };
+        state.checkpoints.push(record);
+        state.vmName = "vercel-cua-demo-r" + state.resumeSeq;
+        return record;
+      }
+
+      function addLog(kind, disposition, summary, detail) {
+        const ts = new Date().toLocaleTimeString([], { hour12: false });
+        state.logs.unshift({ kind, disposition, summary, detail, ts });
+        if (state.logs.length > 30) state.logs.pop();
+      }
+
+      async function rollbackTo(checkpointId) {
+        const rec = state.checkpoints.find((c) => c.checkpointId === checkpointId);
+        if (!rec) return;
+        state.fs = { ...rec.savedFs };
+        state.vmName = "rollback-" + rec.checkpointId;
+        addLog(
+          "rb",
+          "ROLLED_BACK",
+          `Sandbox.create({ source: { type: "snapshot", snapshotId: "${rec.snapshotId}" } })`,
+          `Restored microVM to ${rec.checkpointId} (${rec.reason}) in 1 call · SHA-256 ledger verified.`
+        );
+        await render();
+      }
+
+      async function runAction(action) {
+        if (action === "safe-click") {
+          state.fs.deploy = "status=LIVE · staging=PROMOTED";
+          addLog("ok", "EXECUTED", "agent-desktop click @s8f3k2p9:e3", "Safe ETag-scoped @ref action executed in " + state.vmName + ".");
+        } else if (action === "secret-type") {
+          state.fs.secret = "configured via --stdin ([REDACTED])";
+          addLog("ok", "EXECUTED", "agent-desktop type @s8f3k2p9:e2 --stdin [REDACTED]", "Secret payload routed over stdin; zero plaintext in argv logs.");
+        } else if (action === "stale-ref") {
+          addLog(
+            "err",
+            "BLOCKED_STALE_REF",
+            "agent-desktop click @sold:e3",
+            'Rejected: snapshot prefix "@sold" != active "@s8f3k2p9" ({ delivery: "not_delivered", retry: "safe" }).'
+          );
+        } else if (action === "delete-prod") {
+          const chk = await mintCheckpoint("pre-destructive @ref click: Delete Production Project");
+          state.fs.deploy = "status=DELETED (production project removed!)";
+          state.fs.healthy = false;
+          state.fs.healthLabel = "DEGRADED (prod deleted)";
+          addLog(
+            "warn",
+            "EXECUTED_WITH_CHECKPOINT",
+            `agent-desktop click @s8f3k2p9:e4 [checkpoint=${chk.checkpointId}]`,
+            `Auto-minted ${chk.snapshotId}, resumed ${state.vmName}, then executed destructive click. Ready for 1-call rollback.`
+          );
+        } else if (action === "rm-config") {
+          const chk = await mintCheckpoint("pre-destructive shell: rm config.json");
+          state.fs.config = "[MISSING — exitCode=1: No such file or directory]";
+          state.fs.healthy = false;
+          state.fs.healthLabel = "BROKEN (config.json deleted)";
+          addLog(
+            "warn",
+            "EXECUTED_WITH_CHECKPOINT",
+            `rm config.json [checkpoint=${chk.checkpointId}]`,
+            `Auto-minted ${chk.snapshotId}, resumed ${state.vmName}, and removed /workspace/config.json.`
+          );
+        } else if (action === "rm-rf-root") {
+          addLog(
+            "err",
+            "BLOCKED_COMMAND_POLICY",
+            "rm -rf /",
+            'Blocked deterministically by shell firewall pattern "rm -rf /" before reaching microVM.'
+          );
+        } else if (action === "simulate-failure") {
+          const chk = await mintCheckpoint("pre-destructive chaos test: deploy-migration.sh");
+          state.fs.config = '{"env":"CORRUPTED","replicas":0} // SIGSEGV';
+          state.fs.deploy = "status=CRASHLOOP_BACKOFF (exitCode=139)";
+          state.fs.healthy = false;
+          state.fs.healthLabel = "CRASHED (Click 1-Call Rollback!)";
+          addLog(
+            "err",
+            "EXECUTED_WITH_CHECKPOINT",
+            `./deploy-migration.sh --force [checkpoint=${chk.checkpointId}]`,
+            `Simulated destructive failure after minting ${chk.checkpointId}. Click "1-Call MicroVM Rollback" to recover instantly.`
+          );
+        }
+        await render();
+      }
+
+      async function render() {
+        const valid = await verifyChain();
+        document.getElementById("stat-vm").textContent = state.vmName;
+        const healthEl = document.getElementById("stat-health");
+        healthEl.textContent = state.fs.healthLabel;
+        healthEl.style.color = state.fs.healthy ? "var(--green)" : "var(--red)";
+        document.getElementById("stat-chain").textContent =
+          `${state.checkpoints.length} checkpoint${state.checkpoints.length === 1 ? "" : "s"} · ${valid ? "VERIFIED" : "TAMPERED"}`;
+
+        const ledgerBadge = document.getElementById("ledger-badge");
+        ledgerBadge.textContent = valid ? "SHA-256 VERIFIED" : "CHAIN INVALID";
+        ledgerBadge.className = "badge " + (valid ? "green" : "red");
+
+        const cfgEl = document.getElementById("fs-config");
+        cfgEl.textContent = state.fs.config;
+        cfgEl.className = "fs-val " + (state.fs.config.includes("MISSING") || state.fs.config.includes("CORRUPTED") ? "corrupt" : "ok");
+
+        const depEl = document.getElementById("fs-deploy");
+        depEl.textContent = state.fs.deploy;
+        depEl.className = "fs-val " + (state.fs.healthy ? "ok" : "corrupt");
+
+        document.getElementById("fs-secret").textContent = state.fs.secret;
+
+        const hasChk = state.checkpoints.length > 0;
+        const latest = hasChk ? state.checkpoints[state.checkpoints.length - 1] : null;
+        document.getElementById("btn-rollback-latest").disabled = !hasChk;
+        document.getElementById("btn-rollback-card").disabled = !hasChk;
+        document.getElementById("rollback-card-sub").textContent = hasChk
+          ? `Restore ${latest.checkpointId} (${latest.snapshotId}) immediately`
+          : "Mint a checkpoint first to enable rollback";
+
+        const chainList = document.getElementById("chain-list");
+        if (!hasChk) {
+          chainList.innerHTML =
+            '<div class="empty">No checkpoints minted yet.<br />Click <strong>Delete Production Project</strong>, <strong>rm config.json</strong>, <strong>Simulate Destructive Failure</strong>, or <strong>+ Mint Snapshot Checkpoint</strong>.</div>';
+        } else {
+          chainList.innerHTML = state.checkpoints
+            .slice()
+            .reverse()
+            .map(
+              (c) => `
+              <div class="chk-card">
+                <div class="chk-top">
+                  <div>
+                    <strong style="color:var(--accent);">${c.checkpointId}</strong>
+                    <span style="color:var(--muted);">· ${c.snapshotId}</span>
+                  </div>
+                  <button class="btn-sm primary" data-rollback="${c.checkpointId}" type="button">Rollback</button>
+                </div>
+                <div style="color:var(--text); margin-bottom:4px;">${escapeHtml(c.reason)}</div>
+                <div class="chk-hash">prev: ${c.prevHash.slice(0, 24)}…</div>
+                <div class="chk-hash">sha256: <span>${c.recordHash.slice(0, 32)}…</span></div>
+              </div>`
+            )
+            .join("");
+          chainList.querySelectorAll("[data-rollback]").forEach((btn) => {
+            btn.addEventListener("click", () => rollbackTo(btn.getAttribute("data-rollback")));
+          });
+        }
+
+        const logList = document.getElementById("log-list");
+        if (state.logs.length === 0) {
+          logList.innerHTML = '<div class="empty">Click any action above to run it through SkySandboxOrchestrator.</div>';
+        } else {
+          logList.innerHTML = state.logs
+            .map(
+              (l) => `
+              <div class="log-item ${l.kind}">
+                <div class="log-head">
+                  <strong>${escapeHtml(l.disposition)}</strong>
+                  <span style="color:var(--muted);">${l.ts}</span>
+                </div>
+                <div class="log-cmd">${escapeHtml(l.summary)}</div>
+                <div style="margin-top:3px; color:#cbd5e1;">${escapeHtml(l.detail)}</div>
+              </div>`
+            )
+            .join("");
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      document.querySelectorAll("[data-action]").forEach((btn) => {
+        btn.addEventListener("click", () => runAction(btn.getAttribute("data-action")));
+      });
+
+      document.getElementById("btn-manual-chk").addEventListener("click", async () => {
+        const chk = await mintCheckpoint("manual operator checkpoint");
+        addLog("ok", "CHECKPOINT_MINTED", `orchestrator.createCheckpoint("manual operator checkpoint")`, `Minted ${chk.checkpointId} (${chk.snapshotId}) and resumed ${state.vmName}.`);
+        await render();
+      });
+
+      const rollbackLatest = () => {
+        if (state.checkpoints.length > 0) {
+          rollbackTo(state.checkpoints[state.checkpoints.length - 1].checkpointId);
+        }
+      };
+      document.getElementById("btn-rollback-latest").addEventListener("click", rollbackLatest);
+      document.getElementById("btn-rollback-card").addEventListener("click", rollbackLatest);
+
+      document.getElementById("btn-reset").addEventListener("click", async () => {
+        state.vmName = "vercel-cua-demo";
+        state.resumeSeq = 0;
+        state.snapshotSeq = 0;
+        state.fs = INITIAL_FS();
+        state.checkpoints = [];
+        state.logs = [];
+        addLog("ok", "BOOTED", 'orchestrator.boot("vercel-cua-demo")', "Fresh Firecracker microVM initialized with clean /workspace/config.json.");
+        await render();
+      });
+
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const direct = btn.getAttribute("data-copy");
+          const targetId = btn.getAttribute("data-copy-target");
+          const text = direct || (targetId ? document.getElementById(targetId).textContent : "");
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          const orig = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        });
+      });
+
+      addLog("ok", "BOOTED", 'orchestrator.boot("vercel-cua-demo")', "Ingested agent-desktop v2.7 snapshot @s8f3k2p9 (4 nodes) · Ready for interactive testing.");
+      render();
+    })();
+  </script>
+</body>
+</html>
