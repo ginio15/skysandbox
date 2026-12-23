@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ginio15/skysandbox",
+  "description": "Zero-dependency TypeScript microVM orchestrator, agent-desktop v2.7 @ref validator, PromptShield firewall, and transactional snapshot-rollback MCP server for @vercel/sandbox.",
+  "repository": {
+    "url": "https://github.com/ginio15/skysandbox",
+    "source": "github"
+  },
+  "version": "0.3.0"
+}

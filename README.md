@@ -1,4 +1,4 @@
-# SkySandbox `v0.2.0`
+# SkySandbox `v0.3.0`
 
 **Zero-dependency TypeScript microVM orchestrator, `vercel-labs/agent-desktop` v2.7 `@ref` validator, stdio MCP server, and transactional snapshot-rollback runtime for `@vercel/sandbox` Computer-Use Agents.**
 
@@ -54,7 +54,7 @@ npm run mcp
 
 ### MCP Server Setup (`stdio` JSON-RPC 2.0)
 
-`skysandbox v0.2.0` ships a zero-dependency `stdio` MCP server exposing 5 tools (`skysandbox_snapshot_tree`, `skysandbox_execute_ref`, `skysandbox_checkpoint`, `skysandbox_rollback`, `skysandbox_run_benchmark`). Add it to Claude Desktop, Cursor, or Antigravity:
+`skysandbox v0.3.0` ships a zero-dependency `stdio` MCP server exposing 6 tools (`skysandbox_scan_snapshot`, `skysandbox_snapshot_tree`, `skysandbox_execute_ref`, `skysandbox_checkpoint`, `skysandbox_rollback`, `skysandbox_run_benchmark`) plus a fail-closed `PromptShield` indirect prompt-injection & Unicode spoofing firewall. Add it to Claude Desktop, Cursor, or Antigravity:
 
 ```json
 {
