@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+title: "SkySandbox: Transactional MicroVM Snapshot-Rollback & PromptShield Runtime for @vercel/sandbox Computer-Use Agents"
+message: "If you use SkySandbox in your research or agent stack, please cite it using this metadata."
+type: software
+authors:
+  - given-names: George
+    family-names: Iniotakis
+    email: giorgos.iniotakis@gmail.com
+repository-code: "https://github.com/ginio15/skysandbox"
+url: "https://ginio15.github.io/skysandbox/"
+license: MIT
+version: "0.3.0"
+date-released: "2026-12-23"
