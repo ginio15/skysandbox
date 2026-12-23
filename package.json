@@ -1,6 +1,6 @@
 {
   "name": "skysandbox",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TypeScript microVM orchestrator, agent-desktop v2.7 @ref validator, stdio MCP server, and transactional snapshot-rollback runtime for @vercel/sandbox Computer-Use Agents.",
   "type": "module",
   "license": "MIT",

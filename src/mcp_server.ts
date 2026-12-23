@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { SkySandboxOrchestrator } from "./checkpoint_orchestrator.ts";
 import { executeOpenAIComputerCall } from "./cua_bridge.ts";
 import { InMemorySandboxFactory } from "./mock_sandbox.ts";
+import { sanitizeSnapshotTree } from "./prompt_shield.ts";
 import { GateDisposition } from "./types.ts";
 import type {
   AgentDesktopSnapshotEnvelope,
@@ -47,9 +48,28 @@ export interface McpToolDefinition {
 
 const MCP_PROTOCOL_VERSION = "2024-11-05";
 const SERVER_NAME = "skysandbox";
-const SERVER_VERSION = "0.2.0";
+const SERVER_VERSION = "0.3.0";
 
 const TOOLS: readonly McpToolDefinition[] = [
+  {
+    name: "skysandbox_scan_snapshot",
+    description:
+      "Scan and sanitize an agent-desktop v2.7 tree for indirect prompt injections, shell exfiltration lures, and Unicode bidi/zero-width spoofing while preserving @ref IDs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        window_title: {
+          type: "string",
+          description: "Optional foreground window title to scan.",
+        },
+        tree: {
+          type: "object",
+          description: "agent-desktop v2.7 root tree node.",
+        },
+      },
+      required: ["tree"],
+    },
+  },
   {
     name: "skysandbox_snapshot_tree",
     description:
@@ -435,6 +455,25 @@ export class SkySandboxMCPServer {
 
       try {
         switch (toolName) {
+          case "skysandbox_scan_snapshot": {
+            const tree =
+              args.tree && typeof args.tree === "object"
+                ? (args.tree as AgentDesktopTreeNode)
+                : undefined;
+            if (!tree) {
+              return this.rpcError(id, -32602, "Invalid params: 'tree' object is required.");
+            }
+            const windowTitle =
+              typeof args.window_title === "string" ? args.window_title : undefined;
+            const { tree: sanitizedTree, report } = sanitizeSnapshotTree(tree, windowTitle);
+            return this.toolOk(id, {
+              clean: report.clean,
+              findings: report.findings,
+              taintedRefIds: report.taintedRefIds,
+              sanitizedTree,
+            });
+          }
+
           case "skysandbox_snapshot_tree": {
             await this.ensureBooted();
             const snapshotId =

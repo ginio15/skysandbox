@@ -4,6 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { buildRefMap, validateScopedRef } from "./ref_map.ts";
+import { scanNodeText } from "./prompt_shield.ts";
 import { GateDisposition } from "./types.ts";
 import type {
   AgentDesktopSnapshotEnvelope,
@@ -254,6 +255,31 @@ export class SkySandboxOrchestrator {
         snapshotId: refMap.snapshotId,
         commandSummary: `${params.command} ${params.ref}`,
         envelope: validation.errorEnvelope!,
+        latencyUs: Math.round((performance.now() - t0) * 1000),
+      };
+    }
+
+    const shieldFindings = scanNodeText(validation.node);
+    if (shieldFindings.length > 0) {
+      const categories = shieldFindings.map((f) => f.category).join(", ");
+      return {
+        actionId: params.actionId,
+        ok: false,
+        disposition: GateDisposition.BLOCKED_PROMPT_INJECTION,
+        sandboxName: vm.name,
+        snapshotId: refMap.snapshotId,
+        commandSummary: `${params.command} ${params.ref}`,
+        envelope: {
+          version: "2.7",
+          ok: false,
+          command: params.command,
+          error: {
+            code: "PROMPT_INJECTION_BLOCKED",
+            message: `PromptShield blocked action on tainted node '${validation.node.refId}' (${categories}).`,
+            suggestion: "Sanitize snapshot labels and require human confirmation before acting.",
+            disposition: { delivery: "not_delivered", retry: "unsafe" },
+          },
+        },
         latencyUs: Math.round((performance.now() - t0) * 1000),
       };
     }

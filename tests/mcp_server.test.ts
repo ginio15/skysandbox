@@ -27,7 +27,7 @@ test("MCP server handles initialize, ping, notifications, and tools/list", async
   };
   assert.equal(initResult.protocolVersion, "2024-11-05");
   assert.equal(initResult.serverInfo.name, "skysandbox");
-  assert.equal(initResult.serverInfo.version, "0.2.0");
+  assert.equal(initResult.serverInfo.version, "0.3.0");
 
   const notif = await server.handleRequest({
     jsonrpc: "2.0",
@@ -45,6 +45,7 @@ test("MCP server handles initialize, ping, notifications, and tools/list", async
   assert.deepEqual(
     tools.map((t) => t.name),
     [
+      "skysandbox_scan_snapshot",
       "skysandbox_snapshot_tree",
       "skysandbox_execute_ref",
       "skysandbox_checkpoint",
